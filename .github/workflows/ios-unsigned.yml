@@ -35,6 +35,15 @@ jobs:
       - name: Tests
         run: flutter test
 
+      - name: Drop paid-only entitlement for free Apple ID signing
+        # Бесплатный Apple ID обычно не выдаёт Time Sensitive Notifications.
+        # Для unsigned IPA, который будет подписан SideStore, убираем
+        # entitlement из Xcode-проекта. Уведомления продолжат работать,
+        # просто iOS может не дать им максимальный приоритет.
+        run: |
+          perl -0pi -e 's/^\s*CODE_SIGN_ENTITLEMENTS = Runner\/Runner\.entitlements;\n//mg' \
+            ios/Runner.xcodeproj/project.pbxproj
+
       - name: Build iOS (unsigned)
         run: flutter build ios --release --no-codesign
 
