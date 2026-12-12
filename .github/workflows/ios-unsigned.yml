@@ -1,0 +1,55 @@
+name: Build unsigned iOS IPA
+
+# Сборка iPhone-версии без Mac: GitHub даёт macOS-раннер с Xcode.
+# Полученный .ipa подписывается уже на телефоне (SideStore/AltStore/Sideloadly)
+# или через платный Apple Developer + TestFlight.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'lib/**'
+      - 'ios/**'
+      - 'assets/**'
+      - 'pubspec.yaml'
+      - 'pubspec.lock'
+      - '.github/workflows/ios-unsigned.yml'
+
+jobs:
+  build:
+    runs-on: macos-latest
+    timeout-minutes: 45
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Flutter dependencies
+        run: flutter pub get
+
+      - name: Tests
+        run: flutter test
+
+      - name: Build iOS (unsigned)
+        run: flutter build ios --release --no-codesign
+
+      - name: Package unsigned IPA
+        run: |
+          cd build/ios/iphoneos
+          rm -rf Payload app-unsigned.ipa
+          mkdir Payload
+          cp -R Runner.app Payload/
+          # ditto сохраняет symlinks и права; zip тоже подходит.
+          ditto -c -k --sequesterRsrc --keepParent Payload app-unsigned.ipa
+
+      - name: Upload IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-unsigned-ipa
+          path: build/ios/iphoneos/app-unsigned.ipa
+          if-no-files-found: error
